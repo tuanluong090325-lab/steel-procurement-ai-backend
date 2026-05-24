@@ -1,0 +1,139 @@
+## 🧭 PHẦN 1: GIỚI THIỆU TƯ DUY KIẾN TRÚC (Nói bằng lời - 1 phút)
+"Trước khi chạy thử nghiệm, em xin giới thiệu nhanh về kiến trúc hệ thống. Dự án này được em xây dựng theo đúng tiêu chuẩn Enterprise của các tập đoàn lớn:
+1. **Layered Architecture (Kiến trúc phân tầng):** Code được tách biệt trách nhiệm hoàn toàn thành các thư mục con: `routes`, `controllers`, `services`, và `config`. Giúp hệ thống dễ bảo trì và nhiều nhân sự có thể code chung.
+2. **RESTful API & Stateless:** Hệ thống loại bỏ tầng render giao diện truyền thống, chỉ trả về dữ liệu JSON thô nhằm tiết kiệm tài nguyên Server, sẵn sàng tái sử dụng cho cả nền tảng Web và Mobile App sau này."
+
+---
+
+## 🟢 PHẦN 2: DEMO LUỒNG CHẠY THÀNH CÔNG (HAPPY PATH)
+**Mục tiêu:** Chứng minh hệ thống hoạt động trơn tru từ khâu Đăng ký -> Đăng nhập cấp mã JWT Token -> Vượt rào bảo mật đính kèm Token để đặt hàng kích hoạt AI.
+
+### 🛠️ Các bước thực hiện:
+1. Mở trình duyệt, truy cập đường dẫn: `http://127.0.0.1:3000/api/products`
+2. Nhấn **F12**, chọn tab **Console**.
+3. Copy toàn bộ đoạn code combo tiếng Anh dưới đây, dán vào và nhấn **Enter**:
+
+```javascript
+// COMBO LUỒNG CHẠY THÀNH CÔNG: REGISTER -> LOGIN -> AUTHENTICATED ORDER WITH AI INSIGHTS
+const USERNAME = "contractor_salary_" + Math.floor(Math.random() * 1000); 
+const PASSWORD = "PasswordEnterprise2026";
+
+console.log(`⏳ Step 1: Registering a new contractor account: [${USERNAME}]...`);
+
+// 1. Call Register API
+fetch('[http://127.0.0.1:3000/api/auth/register](http://127.0.0.1:3000/api/auth/register)', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: USERNAME, password: PASSWORD })
+})
+.then(res => res.json())
+.then(data => {
+    console.log("✅ Registration response received from Server:", data);
+    console.log("⏳ Step 2: Authenticating credentials to acquire security token...");
+    
+    // 2. Call Login API to fetch JWT
+    return fetch('[http://127.0.0.1:3000/api/auth/login](http://127.0.0.1:3000/api/auth/login)', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: USERNAME, password: PASSWORD })
+    });
+})
+.then(res => res.json())
+.then(data => {
+    console.log("✅ Authentication response received from Server:", data);
+    const token = data.token;
+    console.log("🔑 Generated JWT Bearer Token (Cryptographically Signed Passport):", token);
+    
+    // 3. Attach the JWT into the 'Authorization' Header to pass the secure perimeter route
+    console.log("⏳ Step 3: Attaching JWT Token to headers, dispatching enterprise-volume order to trigger AI engine...");
+    return fetch('[http://127.0.0.1:3000/api/orders](http://127.0.0.1:3000/api/orders)', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify({
+            contractorName: "Coteccons Construction Group",
+            siteAddress: "Long Thanh International Airport Mega Project",
+            productId: 2, 
+            quantity: 5000 
+        })
+    });
+})
+.then(res => res.json())
+.then(finalResult => {
+    console.log("🎉 FINAL TRANSACTION PAYLOAD (PASSED GUARD MIDDLEWARE & PROCESSED BY AI):");
+    console.log(JSON.stringify(finalResult, null, 2));
+});
+
+PHẦN 3: DEMO NĂNG LỰC PHÒNG THỦ & ỔN ĐỊNH (RELIABILITY & SECURITY)
+Tình huống 1: Chặn đứng hành vi truy cập lậu (Không mang theo Token)
+Mục tiêu: Chứng minh lớp phòng thủ bảo mật hoạt động hiệu quả.
+
+Tại ô Console, dán đoạn code tiếng Anh chặn truy cập lậu này vào và nhấn Enter:
+
+JavaScript
+// EDGE CASE A: MALICIOUS/UNAUTHENTICATED TRAFFIC ATTEMPT
+console.log("⚠️ Simulating malicious traffic: Attempting to inject a blind order directly without a JWT...");
+
+fetch('[http://127.0.0.1:3000/api/orders](http://127.0.0.1:3000/api/orders)', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+        contractorName: "Malicious Actor",
+        siteAddress: "Spoofed IP Location",
+        productId: 1,
+        quantity: 10
+    })
+})
+.then(res => {
+    console.log(`🚨 HTTP Network Status Intercepted: ${res.status} (Unauthorized)`);
+    return res.json();
+})
+.then(data => {
+    console.log("🚨 Perimeter Guard Interception Response:", data);
+});
+👉 Giải thích với Tech Lead:
+"Lớp Middleware protect được em thiết kế đóng vai trò như một trạm gác cổng độc lập. Bất kỳ request nào cố tình gọi vào cổng nội bộ mà không mang theo Token hợp lệ đều bị chặn đứng ngay lập tức bằng mã lỗi 401 Unauthorized trước khi kịp chạm vào tầng xử lý dữ liệu sâu bên trong."
+
+Tình huống 2: Bẫy lỗi nghiệp vụ tập trung (Có Token nhưng truyền mã hàng giả 9999)
+Mục tiêu: Chứng minh Trạm xử lý lỗi tập trung (Centralized Error Handling) gom lỗi tốt, giấu thông tin nhạy cảm (Stack Trace) trước hacker và giữ server luôn ổn định 24/7.
+
+Copy đoạn code dán vào Console và nhấn Enter:
+
+JavaScript
+// EDGE CASE B: INVALID BUSINESS SEMANTIC PAYLOAD (productId: 9999)
+console.log("⏳ Acquiring active JWT token to bypass perimeter defense...");
+
+fetch('[http://127.0.0.1:3000/api/auth/login](http://127.0.0.1:3000/api/auth/login)', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: "nhathaucoteccons", password: "matkhausecret123" }) 
+})
+.then(res => res.json())
+.then(data => {
+    const token = data.token;
+    console.log("🚀 Auth accepted. Attempting to dispatch a bad payload into order processing (productId: 9999)...");
+    
+    return fetch('[http://127.0.0.1:3000/api/orders](http://127.0.0.1:3000/api/orders)', {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+            contractorName: "Coteccons Construction Group",
+            siteAddress: "Long Thanh Runway Segment C",
+            productId: 9999, 
+            quantity: 500
+        })
+    });
+})
+.then(res => {
+    console.log(`🚨 System Error Intercepted - HTTP Status Code: ${res.status} (Not Found)`);
+    return res.json();
+})
+.then(errorResult => {
+    console.log("🚨 Normalized JSON Structure Caught by Centralized Error Handler:");
+    console.log(JSON.stringify(errorResult, null, 2));
+});
